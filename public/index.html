@@ -35,12 +35,24 @@ video{width:48%;max-height:180px;background:#050914;border-radius:10px;display:n
 </main>
 <script>
 let ws, myId, username, peer, localStream, currentPeer, muted=false, cameraOn=false;
+let joined=false, pendingMessages=[], reconnectTimer;
 const $=id=>document.getElementById(id);
 function connect(){
+ if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
  const proto=location.protocol==="https:"?"wss":"ws";
  ws=new WebSocket(proto+"://"+location.host);
- ws.onopen=()=> $("status").textContent="Connected";
- ws.onclose=()=> $("status").textContent="Disconnected — refresh to reconnect";
+ ws.onopen=()=>{
+  $("status").textContent="Connected";
+  if(joined)ws.send(JSON.stringify({type:"join",username}));
+  const queued=pendingMessages;pendingMessages=[];
+  queued.forEach(data=>ws.send(JSON.stringify(data)));
+ };
+ ws.onerror=()=>{$("status").textContent="Connection error"};
+ ws.onclose=()=>{
+  $("status").textContent="Reconnecting…";
+  clearTimeout(reconnectTimer);
+  reconnectTimer=setTimeout(connect,2000);
+ };
  ws.onmessage=async e=>{const m=JSON.parse(e.data);
   if(m.type==="welcome"){myId=m.id; $("messages").replaceChildren();m.history.forEach(addMessage)}
   if(m.type==="users")renderUsers(m.users);
@@ -52,8 +64,16 @@ function connect(){
   if(m.type==="call-end")cleanupCall(false);
  };
 }
-function send(data){if(ws&&ws.readyState===1)ws.send(JSON.stringify(data))}
-$("joinBtn").onclick=()=>{username=$("name").value.trim()||"Guest";$("join").hidden=true;$("app").hidden=false;send({type:"join",username})};
+function send(data){
+ if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));
+ else{pendingMessages.push(data);connect()}
+}
+$("joinBtn").onclick=()=>{
+ username=$("name").value.trim()||"Guest";joined=true;
+ $("join").hidden=true;$("app").hidden=false;
+ if(ws&&ws.readyState===WebSocket.OPEN)send({type:"join",username});
+ else connect();
+};
 $("name").addEventListener("keydown",e=>{if(e.key==="Enter")$("joinBtn").click()});
 $("chatForm").onsubmit=e=>{e.preventDefault();const text=$("message").value.trim();if(text){send({type:"chat",text});$("message").value=""}};
 function addLinkedText(container,text){
