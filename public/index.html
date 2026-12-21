@@ -14,6 +14,7 @@ main{max-width:1100px;margin:24px auto;padding:0 16px;display:grid;grid-template
 #messages{height:55vh;min-height:300px;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
 .msg{background:#1b2947;border-radius:12px;padding:10px 12px;max-width:90%;overflow-wrap:anywhere}.mine{align-self:flex-end;background:#244b83}
 .meta{font-size:11px;color:#a9bbdf;margin-bottom:4px}.system{text-align:center;color:#9aabca;font-size:12px}
+.msg a{color:#9fc5ff;text-decoration:underline;overflow-wrap:anywhere}.msg a:hover{color:#fff}
 form{display:flex;gap:8px;padding:12px;border-top:1px solid #293858}input{min-width:0;flex:1;background:#0b1326;border:1px solid #344568;border-radius:10px;color:white;padding:12px}
 button{border:0;border-radius:10px;background:#4b83e8;color:white;padding:10px 14px;font-weight:700;cursor:pointer}button.secondary{background:#263958}button:disabled{opacity:.5;cursor:not-allowed}
 #users{padding:12px;display:flex;flex-direction:column;gap:9px}.person{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}.dot{display:inline-block;width:7px;height:7px;background:#4ade80;border-radius:50%;margin-right:7px}
@@ -29,7 +30,7 @@ video{width:48%;max-height:180px;background:#050914;border-radius:10px;display:n
 <header><div><h1>Chat</h1><div class="tag">Talk with people online</div></div><div id="status" class="tag">Connecting…</div></header>
 <section id="join" class="panel"><h2>Join Chat</h2><p class="tag">Choose a display name. Do not share personal information.</p><input id="name" maxlength="20" placeholder="Your display name"><button id="joinBtn">Join chat</button></section>
 <main id="app" hidden>
-<section class="panel"><div class="top">Global chat</div><div id="messages"></div><div id="callbar"><span id="callstatus" class="tag">Call</span><button id="mute" class="secondary">Mute</button><button id="camera" class="secondary">Camera off</button><button id="end" class="secondary">End call</button></div><div style="display:flex;gap:8px;padding:0 12px 12px"><video id="local" autoplay muted playsinline></video><video id="remote" autoplay playsinline></video></div><form id="chatForm"><input id="message" maxlength="1000" autocomplete="off" placeholder="Write a message…"><button>Send</button></form><div class="small">Be respectful. Block or report abusive behavior using your browser controls; do not share your address, school, phone number, or private details.</div></section>
+<section class="panel"><div class="top">Global chat</div><div id="messages"></div><div id="callbar"><span id="callstatus" class="tag">Call</span><button id="mute" class="secondary">Mute</button><button id="camera" class="secondary">Camera off</button><button id="end" class="secondary">End call</button></div><div style="display:flex;gap:8px;padding:0 12px 12px"><video id="local" autoplay muted playsinline></video><video id="remote" autoplay playsinline></video></div><form id="chatForm"><input id="message" maxlength="1000" autocomplete="off" placeholder="Write a message…"><button>Send</button></form><div class="small">Be respectful. Do not share your address, school, phone number, or private details.</div></section>
 <aside class="panel"><div class="top">Online <span id="count" class="tag">0</span></div><div id="users"></div></aside>
 </main>
 <script>
@@ -38,10 +39,10 @@ const $=id=>document.getElementById(id);
 function connect(){
  const proto=location.protocol==="https:"?"wss":"ws";
  ws=new WebSocket(proto+"://"+location.host);
- ws.onopen=()=>$("status").textContent="Connected";
- ws.onclose=()=>$("status").textContent="Disconnected — refresh to reconnect";
+ ws.onopen=()=> $("status").textContent="Connected";
+ ws.onclose=()=> $("status").textContent="Disconnected — refresh to reconnect";
  ws.onmessage=async e=>{const m=JSON.parse(e.data);
-  if(m.type==="welcome"){myId=m.id; m.history.forEach(addMessage)}
+  if(m.type==="welcome"){myId=m.id; $("messages").replaceChildren();m.history.forEach(addMessage)}
   if(m.type==="users")renderUsers(m.users);
   if(m.type==="chat"||m.type==="system")addMessage(m);
   if(m.type==="call-offer")incoming(m);
@@ -55,8 +56,33 @@ function send(data){if(ws&&ws.readyState===1)ws.send(JSON.stringify(data))}
 $("joinBtn").onclick=()=>{username=$("name").value.trim()||"Guest";$("join").hidden=true;$("app").hidden=false;send({type:"join",username})};
 $("name").addEventListener("keydown",e=>{if(e.key==="Enter")$("joinBtn").click()});
 $("chatForm").onsubmit=e=>{e.preventDefault();const text=$("message").value.trim();if(text){send({type:"chat",text});$("message").value=""}};
-function addMessage(m){const d=document.createElement("div");if(m.type==="system"){d.className="system";d.textContent=m.text}else{d.className="msg"+(m.id===myId?" mine":"");const meta=document.createElement("div");meta.className="meta";meta.textContent=(m.username||"Guest")+" · "+new Date(m.time).toLocaleTimeString();const body=document.createElement("div");body.textContent=m.text;d.append(meta,body)}$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
-function renderUsers(users){$("count").textContent=users.length;$("users").replaceChildren();users.filter(u=>u.id!==myId).forEach(u=>{const row=document.createElement("div");row.className="person";const label=document.createElement("span");label.textContent="🟢 "+u.username;const call=document.createElement("button");call.textContent="Call";call.className="secondary";call.onclick=()=>startCall(u.id);row.append(label,call);$("users").append(row)})}
+function addLinkedText(container,text){
+ const pattern=/(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+ let last=0,match;
+ while((match=pattern.exec(text))!==null){
+  container.append(document.createTextNode(text.slice(last,match.index)));
+  let raw=match[0],url=raw;
+  while(/[),.!?;:]$/.test(url))url=url.slice(0,-1);
+  const a=document.createElement("a");
+  a.href=url.startsWith("www.")?"https://"+url:url;
+  a.textContent=url;a.target="_blank";a.rel="noopener noreferrer";
+  container.append(a,document.createTextNode(raw.slice(url.length)));
+  last=match.index+raw.length;
+ }
+ container.append(document.createTextNode(text.slice(last)));
+}
+function addMessage(m){
+ const d=document.createElement("div");
+ if(m.type==="system"){d.className="system";d.textContent=m.text}
+ else{
+  d.className="msg"+(m.id===myId?" mine":"");
+  const meta=document.createElement("div");meta.className="meta";
+  meta.textContent=(m.username||"Guest")+" · "+new Date(m.time).toLocaleTimeString();
+  const body=document.createElement("div");addLinkedText(body,m.text||"");d.append(meta,body)
+ }
+ $("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight
+}
+function renderUsers(users){$("count").textContent=users.length;$("users").replaceChildren();users.filter(u=>u.id!==myId).forEach(u=>{const row=document.createElement("div");row.className="person";const label=document.createElement("span");label.textContent="● "+u.username;const call=document.createElement("button");call.textContent="Call";call.className="secondary";call.onclick=()=>startCall(u.id);row.append(label,call);$("users").append(row)})}
 async function startCall(id){try{currentPeer=id;await setupPeer();const offer=await peer.createOffer();await peer.setLocalDescription(offer);send({type:"call-offer",to:id,sdp:offer});$("callstatus").textContent="Calling…";$("callbar").style.display="flex"}catch(e){alert("Could not start call. Check microphone permission and HTTPS.")}}
 async function incoming(m){if(!confirm(m.username+" is calling. Accept?")){send({type:"call-decline",to:m.from});return}try{currentPeer=m.from;await setupPeer();await peer.setRemoteDescription(m.sdp);const answer=await peer.createAnswer();await peer.setLocalDescription(answer);send({type:"call-answer",to:m.from,sdp:answer});$("callstatus").textContent="In call with "+m.username;$("callbar").style.display="flex"}catch(e){alert("Could not accept call. Check microphone permission and HTTPS.")}}
 async function setupPeer(){localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});localStream.getTracks().forEach(t=>peer.addTrack(t,localStream));peer.ontrack=e=>{$("remote").srcObject=e.streams[0];$("remote").style.display="block"};peer.onicecandidate=e=>{if(e.candidate)send({type:"ice-candidate",to:currentPeer,candidate:e.candidate})};$("local").srcObject=localStream;$("local").style.display="block"}
