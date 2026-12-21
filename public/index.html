@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WorldChat</title>
+<title>Chat</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,Arial;background:#0b1020;color:#edf2ff}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#18264a,#0b1020 55%)}
@@ -26,8 +26,8 @@ video{width:48%;max-height:180px;background:#050914;border-radius:10px;display:n
 </style>
 </head>
 <body>
-<header><div><h1>🌐 WorldChat</h1><div class="tag">Talk with people around the world</div></div><div id="status" class="tag">Connecting…</div></header>
-<section id="join" class="panel"><h2>Join WorldChat</h2><p class="tag">Choose a display name. Do not share personal information.</p><input id="name" maxlength="20" placeholder="Your display name"><button id="joinBtn">Join chat</button></section>
+<header><div><h1>Chat</h1><div class="tag">Talk with people online</div></div><div id="status" class="tag">Connecting…</div></header>
+<section id="join" class="panel"><h2>Join Chat</h2><p class="tag">Choose a display name. Do not share personal information.</p><input id="name" maxlength="20" placeholder="Your display name"><button id="joinBtn">Join chat</button></section>
 <main id="app" hidden>
 <section class="panel"><div class="top">Global chat</div><div id="messages"></div><div id="callbar"><span id="callstatus" class="tag">Call</span><button id="mute" class="secondary">Mute</button><button id="camera" class="secondary">Camera off</button><button id="end" class="secondary">End call</button></div><div style="display:flex;gap:8px;padding:0 12px 12px"><video id="local" autoplay muted playsinline></video><video id="remote" autoplay playsinline></video></div><form id="chatForm"><input id="message" maxlength="1000" autocomplete="off" placeholder="Write a message…"><button>Send</button></form><div class="small">Be respectful. Block or report abusive behavior using your browser controls; do not share your address, school, phone number, or private details.</div></section>
 <aside class="panel"><div class="top">Online <span id="count" class="tag">0</span></div><div id="users"></div></aside>
