@@ -2,13 +2,43 @@ const express = require("express");
 const http = require("http");
 const WebSocket = require("ws");
 const path = require("path");
+const fs = require("fs");
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 const PORT = process.env.PORT || 3000;
 const clients = new Map();
-const history = [];
+
+const MEMORY_FILE = path.join(__dirname, "chat_memory.json");
+const MAX_MESSAGES = 5000;
+
+function loadHistory() {
+  try {
+    if (!fs.existsSync(MEMORY_FILE)) {
+      fs.writeFileSync(MEMORY_FILE, JSON.stringify({ messages: [] }, null, 2));
+      return [];
+    }
+    const saved = JSON.parse(fs.readFileSync(MEMORY_FILE, "utf8"));
+    return Array.isArray(saved.messages) ? saved.messages.slice(-MAX_MESSAGES) : [];
+  } catch (error) {
+    console.error("Could not load chat memory:", error.message);
+    return [];
+  }
+}
+
+const history = loadHistory();
+
+function saveHistory() {
+  const temporaryFile = MEMORY_FILE + ".tmp";
+  try {
+    fs.writeFileSync(temporaryFile, JSON.stringify({ messages: history }, null, 2));
+    fs.renameSync(temporaryFile, MEMORY_FILE);
+  } catch (error) {
+    console.error("Could not save chat memory:", error.message);
+    try { if (fs.existsSync(temporaryFile)) fs.unlinkSync(temporaryFile); } catch {}
+  }
+}
 
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/healthz", (_req, res) => res.json({ ok: true }));
@@ -47,7 +77,8 @@ wss.on("connection", (ws) => {
       if (!text) return;
       const item = { type: "chat", id, username: user.username, text, time: Date.now() };
       history.push(item);
-      if (history.length > 100) history.shift();
+      if (history.length > MAX_MESSAGES) history.shift();
+      saveHistory();
       broadcast(item);
     } else if (["call-offer", "call-answer", "ice-candidate", "call-decline", "call-end"].includes(msg.type)) {
       const target = clients.get(String(msg.to || ""));
@@ -63,4 +94,4 @@ wss.on("connection", (ws) => {
   });
 });
 
-server.listen(PORT, "0.0.0.0", () => console.log("WorldChat listening on " + PORT));
+server.listen(PORT, "0.0.0.0", () => console.log("Chat listening on " + PORT));
