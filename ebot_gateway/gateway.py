@@ -17,6 +17,7 @@ BRIDGE_KEY = os.environ['EBOT_BRIDGE_KEY']
 JOBS = Queue()
 PENDING = {}
 LOCK = Lock()
+LAST_SEEN = [0.0]
 FILES = {'/': ('index.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
          '/app.js': ('app.js', 'text/javascript')}
 
@@ -49,6 +50,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/health': return self.reply(200, {'status': 'ok'})
         if path == '/bridge/next':
             if not self.authorized(True): return
+            LAST_SEEN[0] = time.monotonic()
             try: job = JOBS.get(timeout=20)
             except Empty: return self.reply(200, {'job': None})
             return self.reply(200, {'job': job})
@@ -79,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def forward(self, method, path, body):
         if not self.authorized(): return
+        if time.monotonic() - LAST_SEEN[0] > 40:
+            return self.reply(503, {'error': 'PC bridge is offline. Start ebot on your PC.'})
         job_id = uuid.uuid4().hex
         pending = {'event': Event(), 'result': None}
         with LOCK: PENDING[job_id] = pending
