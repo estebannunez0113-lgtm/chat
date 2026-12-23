@@ -13,17 +13,38 @@ const actionEl = document.getElementById('action');
 const toolsEl = document.getElementById('tools');
 let messages = [];
 let accessKey = sessionStorage.getItem('ebot-access-key') || '';
+const keyForm = document.getElementById('key-form');
+const keyInput = document.getElementById('key-input');
+let keyResolver = null;
+keyForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!keyResolver || !keyInput.value.trim()) return;
+  const resolve = keyResolver; keyResolver = null;
+  keyForm.hidden = true;
+  resolve(keyInput.value.trim());
+  keyInput.value = '';
+});
+function askAccessKey() {
+  keyForm.hidden = false;
+  keyInput.focus();
+  return new Promise(resolve => { keyResolver = resolve; });
+}
 async function apiFetch(url, options = {}) {
   async function send() {
     return fetch(url, { ...options, headers: { ...(options.headers || {}), ...(accessKey ? { 'X-Access-Key': accessKey } : {}) } });
   }
   let response = await send();
   if (response.status === 401) {
-    const entered = window.prompt('Enter the ebot access key shown in your PowerShell window:');
-    if (!entered) throw new Error('Access key required.');
+    sessionStorage.removeItem('ebot-access-key');
+    const entered = await askAccessKey();
     accessKey = entered.trim();
     sessionStorage.setItem('ebot-access-key', accessKey);
     response = await send();
+    if (response.status === 401) {
+      sessionStorage.removeItem('ebot-access-key');
+      accessKey = '';
+      throw new Error('Incorrect access key. Refresh to try again.');
+    }
   }
   return response;
 }
