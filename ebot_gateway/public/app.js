@@ -117,7 +117,7 @@ async function loadModels() {
       const option = document.createElement('option'); option.value = model.name; option.textContent = model.name; modelEl.append(option);
     }
     statusEl.textContent = modelEl.options.length ? '' : 'No models installed. Run: ollama pull gemma3:1b';
-  } catch { statusEl.textContent = 'Ollama is not running. Install and start Ollama, then refresh.'; }
+  } catch (error) { statusEl.textContent = `Cannot reach the AI on this PC. Start ebot and Ollama, then refresh. ${error.message || ''}`; }
 }
 
 form.addEventListener('submit', async event => {
